@@ -11,6 +11,7 @@ import {
 } from "fumadocs-ui/layouts/docs/page";
 import { getPageImage, getPageMarkdownUrl, source } from "@/lib/source";
 import { getMDXComponents } from "@/components/mdx";
+import { footerItems } from "@/lib/slim-page-tree";
 import { gitConfig, mainContentId, siteUrl } from "@/lib/shared";
 
 export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
@@ -22,7 +23,12 @@ export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
   const markdownUrl = getPageMarkdownUrl(page).url;
 
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full}>
+    // the layout's tree has no page descriptions, so the footer gets its neighbours from the full tree
+    <DocsPage
+      toc={page.data.toc}
+      full={page.data.full}
+      footer={{ items: footerItems(source.getPageTree(), page.url) }}
+    >
       <DocsTitle id={mainContentId}>{page.data.title}</DocsTitle>
       <DocsDescription className="mb-0">{page.data.description}</DocsDescription>
       <div className="flex flex-row items-center gap-2 border-b border-fd-border pb-6">

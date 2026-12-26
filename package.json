@@ -57,7 +57,9 @@
     "dompurify": "^3.5.0",
     "engine.io": "^6.6.13",
     "vite": "^8.2.6",
-    "ws": "^8.23.0"
+    "ws": "^8.23.0",
+    "es-toolkit": "^1.53.1",
+    "hast-util-raw": "^9.2.2"
   },
   "engines": {
     "node": ">=22"

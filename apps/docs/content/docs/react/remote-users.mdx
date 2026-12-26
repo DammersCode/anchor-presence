@@ -73,7 +73,7 @@ function JoinNotice() {
 - A cursor move never calls the listener. For the rules of each `type`, see [Peer changes](/docs/core/remote-presence#peer-changes).
 - The hook subscribes one time per client. An inline listener does not subscribe again on each render, and the hook always calls the listener of the last render.
 - The hook returns nothing, so it adds no rerender of its own. Without a client, it calls nothing.
-- A peer that loses its connection sends no leave message. The store removes it after `staleTimeoutMs`, 70 seconds by default, and the listener then gets a `"leave"`. See [Stale timeout](/docs/core/remote-presence#stale-timeout).
+- A peer that loses its connection sends no leave message. If the relay sends a [leave message](/docs/core/remote-presence#leave-messages) for it, the listener gets a `"leave"` at once. If not, the store removes the peer after `staleTimeoutMs`, 70 seconds by default, and the listener then gets a `"leave"`. See [Stale timeout](/docs/core/remote-presence#stale-timeout).
 
 ## Related
 

@@ -68,7 +68,7 @@ The hub checks only the size of a message. The receiving client checks the rest.
 
 ## Cursor removal
 
-When a window closes, the binding sends a `leave` message on `pagehide`. The other windows remove its cursor at once. The `leave` message can fail to arrive, for example after a crash. Then `@dammers/anchor-presence-core` marks that client stale after `staleTimeoutMs` (default `70000` ms) and removes its cursor.
+When a window closes, the binding sends a `leave` message on `pagehide`. The other windows remove its cursor at once. A browser that crashes sends no `leave` message. The hub sends it when the connection closes. If the hub does not notice the lost connection, `@dammers/anchor-presence-core` marks that client stale after `staleTimeoutMs` (default `70000` ms) and removes its cursor.
 
 ## Transport tests
 

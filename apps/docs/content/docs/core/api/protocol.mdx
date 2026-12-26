@@ -1,6 +1,6 @@
 ---
 title: Protocol types
-description: PresenceMessage, leave and event messages, wire frames, PresenceEvent, PeerChange, RemotePresence, validatePresence, ValidationLimits, the protocol constants, and where each limit lives.
+description: PresenceMessage, leave and event messages, wire frames, PresenceEvent, PeerChange, RemotePresence, validatePresence, createLeaveMessage, ValidationLimits, the protocol constants, and where each limit lives.
 icon: file-code
 ---
 
@@ -80,6 +80,10 @@ A `RemotePresence` is a stored presence message without the `sequence` field and
 ## validatePresence
 
 `validatePresence(input: unknown, limits?: ValidationLimits): PresenceMessage | null` checks one decoded message. It returns the checked message, or `null` for a message to drop. It never throws, and it does not check `maxMessageBytes`. See [Use validatePresence directly](/docs/core/validation#use-validatepresence-directly).
+
+## createLeaveMessage
+
+`createLeaveMessage(lastMessage: Uint8Array, codec?: PresenceCodec): Uint8Array | null` builds the leave message of a client whose connection closed. A relay calls it. `lastMessage` is the last message of that client that the relay forwarded, and `codec` defaults to `jsonCodec`. It returns `null` if `lastMessage` is not valid or is a leave message. See [Leave messages](/docs/core/remote-presence#leave-messages).
 
 ## ValidationLimits
 

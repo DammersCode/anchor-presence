@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-26
+
 ### Added
 
 - `@dammers/anchor-presence-dom`: `ResolvedCursor` and the `resolution` input of a `VisibilityPolicy` have `exact`. It is `true` when the first anchor of the sender won, and `false` for a parent anchor and for the `viewport` and `hidden` tiers. A hand-built `ResolvedCursor`, for example in a test, needs the new field.

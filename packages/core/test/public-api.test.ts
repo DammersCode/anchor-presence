@@ -25,6 +25,7 @@ describe("@dammers/anchor-presence-core public runtime API", () => {
       "createEventParser",
       "createInMemoryPair",
       "createInMemoryRoom",
+      "createLeaveMessage",
       "createPresenceClient",
       "isDevMode",
       "jsonCodec",

@@ -313,7 +313,7 @@ describe("dom docs samples: pages without a guide test", () => {
 
     const presence = { version: 1, clientId: "a", session: "s", sequence: 1, cursor: null } as const;
     const decide = (tier: "anchor" | "hidden", pointVisible: boolean) =>
-      clippedPointPolicy({ presence, resolution: { tier, anchorId: null, pointVisible } });
+      clippedPointPolicy({ presence, resolution: { tier, anchorId: null, pointVisible, exact: false } });
     expect(decide("anchor", true)).toBe("show");
     expect(decide("anchor", false)).toBe("hide");
     expect(decide("hidden", true)).toBe("hide");

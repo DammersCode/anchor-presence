@@ -80,6 +80,21 @@ A client sends a leave message when you call `client.leave()` or `client.dispose
 
 A receiver accepts a leave message only from the stored `session`, and only with a higher `sequence`. A leave message for an unknown `clientId` changes nothing.
 
+A browser that crashes sends no leave message, so its cursor stays until the stale timeout. The server knows earlier that the connection closed. For this reason, let the relay send the leave message. Keep the last message that you forwarded for each connection, and pass it to `createLeaveMessage` when the connection closes:
+
+```ts
+import { createLeaveMessage } from "@dammers/anchor-presence-core";
+
+function onConnectionClosed(lastMessage: Uint8Array | undefined, broadcast: (data: Uint8Array) => void) {
+  const leave = lastMessage && createLeaveMessage(lastMessage);
+  if (leave) broadcast(leave);
+}
+```
+
+If the client is already back on another connection and sent a message there, receivers ignore this leave message. Pass the codec as the second argument if you do not use `jsonCodec`. A server without JavaScript changes the JSON itself: set `leave` to `true` and `cursor` to `null`, add 1 to `sequence`, and remove `event`. The [SignalR hub](/docs/examples/backends/signalr) shows this in C#.
+
+When a network fails without closing the connection, the server also needs its own timeout to notice it.
+
 ## Late join
 
 When the client accepts the first message of an unknown `clientId`, it answers with one full publish. A known `clientId` with another `session` gets the same answer. The full publish carries the cursor, `user`, and `context`. As a result, the peer that joined sees this client before the next heartbeat.

@@ -17,7 +17,7 @@ function presence(context?: DemoContext): PresenceMessage<DemoContext> {
 }
 
 function resolution(tier: ResolutionTier, pointVisible = true) {
-  return { tier, anchorId: tier === "anchor" ? "a" : null, pointVisible };
+  return { tier, anchorId: tier === "anchor" ? "a" : null, pointVisible, exact: true };
 }
 
 function policyFor(state: LocalViewState) {
@@ -49,13 +49,23 @@ describe("createVisibilityPolicy", () => {
   it("shows that cursor once the local dialog opens", () => {
     const policy = policyFor({ page: "dashboard", settingsOpen: true });
     const remote = presence({ page: "dashboard", dialog: "settings" });
-    const dialogCursor = { tier: "anchor", anchorId: "settings.dialog.invite", pointVisible: true } as const;
+    const dialogCursor = {
+      tier: "anchor",
+      anchorId: "settings.dialog.invite",
+      pointVisible: true,
+      exact: true,
+    } as const;
     expect(policy({ presence: remote, resolution: dialogCursor })).toBe("show");
   });
 
   it("hides a background cursor while the local settings dialog is open", () => {
     const policy = policyFor({ page: "dashboard", settingsOpen: true });
-    const boardCursor = { tier: "anchor", anchorId: "stats.orders", pointVisible: true } as const;
+    const boardCursor = {
+      tier: "anchor",
+      anchorId: "stats.orders",
+      pointVisible: true,
+      exact: true,
+    } as const;
     expect(policy({ presence: presence({ page: "dashboard" }), resolution: boardCursor })).toBe("hide");
   });
 
@@ -68,7 +78,12 @@ describe("createVisibilityPolicy", () => {
 
   it("shows a settings-dialog cursor while the local settings dialog is open", () => {
     const policy = policyFor({ page: "dashboard", settingsOpen: true });
-    const dialogCursor = { tier: "anchor", anchorId: "settings.dialog.invite", pointVisible: true } as const;
+    const dialogCursor = {
+      tier: "anchor",
+      anchorId: "settings.dialog.invite",
+      pointVisible: true,
+      exact: true,
+    } as const;
     expect(
       policy({ presence: presence({ page: "dashboard", dialog: "settings" }), resolution: dialogCursor }),
     ).toBe("show");

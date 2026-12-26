@@ -231,9 +231,17 @@ export function defineRelayConformance(
         tabTwo.socket.send(new Uint8Array([0x41, 0x02, 0xff]));
         await settle();
 
-        const seen = peer.received.map(
-          (bytes) => JSON.parse(new TextDecoder().decode(bytes)) as { clientId: string; user: unknown },
-        );
+        const seen = peer.received
+          .map(
+            (bytes) =>
+              JSON.parse(new TextDecoder().decode(bytes)) as {
+                clientId: string;
+                user: unknown;
+                leave?: true;
+              },
+          )
+          // the closed tabTwo may get a leave message from the relay
+          .filter((message) => message.leave !== true);
         expect(seen).toHaveLength(2);
         for (const message of seen) {
           expect(message.clientId).toMatch(/^user-ada~/u);

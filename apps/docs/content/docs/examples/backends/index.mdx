@@ -75,7 +75,7 @@ A relay does not read the presence protocol. It forwards bytes between the socke
 sender.send(bytes) -> relay -> every other socket in the same room -> receiver.subscribe(listener)
 ```
 
-The relay never reads the `anchors`, `context`, or `user` field of a message. It only decodes a message when [identity binding](#identity-binding) is on. Every relay page has the same three behavior sections: what the relay does, its limits, and its auth checks. [Relay contract](/docs/examples/backends/relay-contract) gives the rules that every relay must obey. [Performance](/docs/get-started/guides/performance#scaling-limits) shows how the load of a relay grows with the size of a room.
+The relay never reads the `anchors`, `context`, or `user` field of a message. It decodes a message only when [identity binding](#identity-binding) is on, or to send a [leave message](/docs/core/remote-presence#leave-messages) when a connection closes. Every relay page has the same three behavior sections: what the relay does, its limits, and its auth checks. [Relay contract](/docs/examples/backends/relay-contract) gives the rules that every relay must obey. [Performance](/docs/get-started/guides/performance#scaling-limits) shows how the load of a relay grows with the size of a room.
 
 Every transport implements `PresenceTransport`. Only `send` and `subscribe` are required. See [Transports](/docs/core/transports) for the full interface.
 

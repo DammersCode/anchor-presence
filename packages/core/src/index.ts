@@ -37,6 +37,8 @@ export { jsonCodec } from "./codec.js";
 export { binaryCodec } from "./binary-codec.js";
 export type { PresenceCodec } from "./codec.js";
 
+export { createLeaveMessage } from "./leave.js";
+
 export type { PresenceTransport, TransportClose } from "./transport.js";
 
 export { createInMemoryPair, createInMemoryRoom } from "./in-memory-transport.js";

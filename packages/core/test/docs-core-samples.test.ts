@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "v
 import {
   binaryCodec,
   createInMemoryPair,
+  createLeaveMessage,
   createPresenceClient,
   DEFAULT_HEARTBEAT_INTERVAL_MS,
   DEFAULT_IDLE_AFTER_MS,
@@ -875,5 +876,23 @@ describe("doc sample sources", () => {
       .join("\n");
     const sample = docSample("core/presence-client.mdx", "autoConnect: false });");
     expect(source).toContain(trimLines(sample));
+  });
+});
+
+describe("remote-presence.mdx: leave message of a closed connection", () => {
+  it("broadcasts one leave message, and nothing for a client that never sent", () => {
+    function onConnectionClosed(lastMessage: Uint8Array | undefined, broadcast: (data: Uint8Array) => void) {
+      const leave = lastMessage && createLeaveMessage(lastMessage);
+      if (leave) broadcast(leave);
+    }
+
+    const broadcast = vi.fn();
+    onConnectionClosed(undefined, broadcast);
+    expect(broadcast).not.toHaveBeenCalled();
+    onConnectionClosed(
+      jsonCodec.encode({ version: 1, clientId: "a", session: "s", sequence: 1, cursor: null }),
+      broadcast,
+    );
+    expect(broadcast).toHaveBeenCalledOnce();
   });
 });

@@ -12,6 +12,7 @@ Work down this list. Each symptom names its usual cause and fix.
 
 ## Cursor floats over empty space
 
+- A cursor sits at a random spot of a large parent: the exact anchor is missing here. Read `resolution.exact` in the policy, and hide the cursor when it is `false` and `anchorId` is the large anchor.
 - The resolved point is inside a scroll container that clips it. Read `resolution.pointVisible` in the policy. Then hide the cursor, or show an "out of view" indicator.
 - The anchor element is `display: none` on the receiver. The binding skips hidden elements, so the chain falls through to the next anchor. Read the cursor's data attributes to see which tier resolved.
 

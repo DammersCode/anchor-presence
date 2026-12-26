@@ -336,6 +336,7 @@ function cursorAt(
     y: 100,
     visible: true,
     pointVisible: true,
+    exact: true,
     anchorId: "orders",
     tier: "anchor",
     idle: false,

@@ -121,19 +121,19 @@ describe("defaultVisibilityPolicy (spec §10.1)", () => {
     expect(
       defaultVisibilityPolicy({
         presence: p,
-        resolution: { tier: "anchor", anchorId: "a", pointVisible: false },
+        resolution: { tier: "anchor", anchorId: "a", pointVisible: false, exact: true },
       }),
     ).toBe("show");
     expect(
       defaultVisibilityPolicy({
         presence: p,
-        resolution: { tier: "viewport", anchorId: null, pointVisible: true },
+        resolution: { tier: "viewport", anchorId: null, pointVisible: true, exact: false },
       }),
     ).toBe("show");
     expect(
       defaultVisibilityPolicy({
         presence: p,
-        resolution: { tier: "hidden", anchorId: null, pointVisible: false },
+        resolution: { tier: "hidden", anchorId: null, pointVisible: false, exact: false },
       }),
     ).toBe("hide");
   });
@@ -325,7 +325,7 @@ describe("RemoteResolver (spec §10 + §13)", () => {
     expect(cursors[0]?.pointVisible).toBe(false);
     expect(policy).toHaveBeenCalledWith(
       expect.objectContaining({
-        resolution: { tier: "anchor", anchorId: "a", pointVisible: false },
+        resolution: { tier: "anchor", anchorId: "a", pointVisible: false, exact: true },
       }),
     );
   });
@@ -422,6 +422,88 @@ describe("RemoteResolver (spec §10 + §13)", () => {
     const { cursors } = resolver.resolveAll([p], readState(rects), 0);
     expect(cursors[0]?.context).toEqual({ route: "/settings" });
     expect(cursors[0]?.user).toEqual({ name: "Ada" });
+  });
+
+  describe("exact", () => {
+    const chain = (...ids: string[]) => ({ anchors: ids.map((id) => ({ id, u: 0.5, v: 0.5 })) });
+    const seen: boolean[] = [];
+
+    function setup() {
+      const child = document.createElement("div");
+      const parent = document.createElement("div");
+      document.body.append(parent);
+      parent.append(child);
+      registry.register("child", child);
+      registry.register("parent", parent);
+      const box = { left: 0, top: 0, width: 100, height: 100 };
+      const rects = new Map<Element, Rect>([
+        [child, box],
+        [parent, box],
+      ]);
+      seen.length = 0;
+      const resolver = new RemoteResolver({
+        registry,
+        visibilityPolicy: ({ resolution }) => {
+          seen.push(resolution.exact);
+          return "show";
+        },
+      });
+      return { child, rects, resolver };
+    }
+
+    it("is true for the first anchor only, and the policy sees the same value for each peer", () => {
+      const { rects, resolver } = setup();
+      const { cursors } = resolver.resolveAll(
+        [
+          presence({ clientId: "first", cursor: chain("child", "parent") }),
+          presence({ clientId: "fallback", cursor: chain("missing", "parent") }),
+          presence({ clientId: "viewport", cursor: { ...chain("missing"), viewport: { u: 0, v: 0 } } }),
+          presence({ clientId: "none", cursor: null }),
+        ],
+        readState(rects),
+        0,
+      );
+      expect(cursors.map((cursor) => cursor.exact)).toEqual([true, false, false, false]);
+      expect(seen).toEqual([true, false, false, false]);
+    });
+
+    it("turns true when a zero-size first anchor gets a size, without a new message", () => {
+      const { child, rects, resolver } = setup();
+      const p = presence({ cursor: chain("child", "parent") });
+      rects.set(child, { left: 0, top: 0, width: 0, height: 0 });
+      expect(resolver.resolveAll([p], readState(rects), 0).cursors[0]?.exact).toBe(false);
+      rects.set(child, { left: 0, top: 0, width: 100, height: 100 });
+      expect(resolver.resolveAll([p], readState(rects), 16).cursors[0]?.exact).toBe(true);
+    });
+
+    it("changes when the sender moves from a missing child to the parent at the same point", () => {
+      const { rects, resolver } = setup();
+      const before = resolver.resolveAll(
+        [presence({ cursor: chain("missing", "parent") })],
+        readState(rects),
+        0,
+      );
+      const after = resolver.resolveAll(
+        [presence({ cursor: chain("parent"), sequence: 2 })],
+        readState(rects),
+        0,
+      );
+      expect(before.cursors[0]).toMatchObject({ anchorId: "parent", x: 50, y: 50, exact: false });
+      expect(after.cursors[0]).toMatchObject({ anchorId: "parent", x: 50, y: 50, exact: true });
+    });
+  });
+
+  it("never changes a list that an earlier pass returned", () => {
+    const anchor = document.createElement("div");
+    document.body.append(anchor);
+    registry.register("a", anchor);
+    const state = readState(new Map([[anchor, { left: 0, top: 0, width: 100, height: 100 }]]));
+    const resolver = new RemoteResolver({ registry });
+    const at = (sequence: number, clientId: string) => [presence({ clientId, sequence })];
+    const first = resolver.resolveAll(at(1, "one"), state, 0).cursors;
+    resolver.resolveAll(at(2, "two"), state, 16);
+    resolver.resolveAll(at(3, "three"), state, 32);
+    expect(first.map((cursor) => cursor.clientId)).toEqual(["one"]);
   });
 
   it("R-7: unchanged input keeps cursor and list identity across resolveAll calls (spec §14.1)", () => {

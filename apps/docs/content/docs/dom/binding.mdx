@@ -35,18 +35,19 @@ In all other cases the scheduler stops, so an empty room costs no frame work.
 
 ## Options
 
-| Option             | Default               | Effect                                                                                                                                                                                                                                                                                                           |
-| ------------------ | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `anchorAttribute`  | `data-anchor`         | The attribute that marks an anchor element. See [Anchor registration](/docs/dom/anchor-registration).                                                                                                                                                                                                            |
-| `privateAttribute` | `data-anchor-private` | The attribute that keeps the cursor private. Over an element with it, and over its descendants, the binding sends no cursor. See [Skip part of the page](/docs/dom/pointer-capture#skip-part-of-the-page).                                                                                                       |
-| `maxSentAnchors`   | `4`                   | The length of the fallback chain that the binding sends. The binding clamps an integer outside `1` to `8` into this range.                                                                                                                                                                                       |
-| `capturePointer`   | `true`                | Sends the local pointer as a cursor. With `false`, the client shows remote cursors and sends no cursor. `context` and `user` still go to peers.                                                                                                                                                                  |
-| `captureFocus`     | `false`               | Sends a cursor at the center of the focused element, for keyboard users. Ignored when `capturePointer` is `false`. See [Keyboard focus](/docs/dom/pointer-capture#keyboard-focus).                                                                                                                               |
-| `resolution`       | see below             | Options for how remote cursors turn into screen positions: `visibilityPolicy` ([Visibility policy](/docs/dom/visibility-policy)), `interpolatorFactory` ([Motion](/docs/dom/motion)), and `hitTest` ([Occlusion](/docs/dom/occlusion-and-scroll#hit-test-for-overlays)). See [Resolution](/docs/dom/resolution). |
-| `environment`      | the browser           | The DOM and timing hosts: `root`, `window`, `raf`, `caf`, `ResizeObserverCtor`, `MutationObserverCtor`.                                                                                                                                                                                                          |
+| Option             | Default               | Effect                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `anchorAttribute`  | `data-anchor`         | The attribute that marks an anchor element. See [Anchor registration](/docs/dom/anchor-registration).                                                                                                                                                                                                                                                                |
+| `privateAttribute` | `data-anchor-private` | The attribute that keeps the cursor private. Over an element with it, and over its descendants, the binding sends no cursor. See [Skip part of the page](/docs/dom/pointer-capture#skip-part-of-the-page).                                                                                                                                                           |
+| `maxSentAnchors`   | `4`                   | The length of the fallback chain that the binding sends. The binding clamps an integer outside `1` to `8` into this range.                                                                                                                                                                                                                                           |
+| `capturePointer`   | `true`                | Sends the local pointer as a cursor. With `false`, the client shows remote cursors and sends no cursor. `context` and `user` still go to peers.                                                                                                                                                                                                                      |
+| `captureFocus`     | `false`               | Sends a cursor at the center of the focused element, for keyboard users. Ignored when `capturePointer` is `false`. See [Keyboard focus](/docs/dom/pointer-capture#keyboard-focus).                                                                                                                                                                                   |
+| `resolution`       | see below             | Options for how remote cursors turn into screen positions: `acceptPeer` ([Leave peers out](#leave-peers-out)), `visibilityPolicy` ([Visibility policy](/docs/dom/visibility-policy)), `interpolatorFactory` ([Motion](/docs/dom/motion)), and `hitTest` ([Occlusion](/docs/dom/occlusion-and-scroll#hit-test-for-overlays)). See [Resolution](/docs/dom/resolution). |
+| `environment`      | the browser           | The DOM and timing hosts: `root`, `window`, `raf`, `caf`, `ResizeObserverCtor`, `MutationObserverCtor`.                                                                                                                                                                                                                                                              |
 
 The defaults of `resolution`:
 
+- `acceptPeer` is not set, so the binding resolves every peer.
 - `visibilityPolicy` hides a cursor that does not resolve.
 - `interpolatorFactory` is `linearInterpolator`, and `noneInterpolator` with reduced motion.
 - `hitTest` is `false`.
@@ -60,6 +61,34 @@ Each `environment` field defaults to the matching browser global. A test can rep
 </Callout>
 
 `createDomBinding` throws a `TypeError` for a bad `anchorAttribute` or `privateAttribute`, or a `maxSentAnchors` that is not an integer. See the [binding API](/docs/dom/api/binding#createdombinding).
+
+## Leave peers out
+
+If one client covers several pages, most peers are on a page that this client does not show. By default, the binding resolves their cursors too, and the visibility policy hides them afterwards. This costs layout reads and frames.
+
+`resolution.acceptPeer` runs before that work. It gets the presence of one peer and the local context, and returns `false` to leave the peer out. This filter keeps the peers of the same page:
+
+```ts
+import { createDomBinding, type PeerFilter } from "@dammers/anchor-presence-dom";
+
+const samePage: PeerFilter<{ page: string }> = (peer, localContext) =>
+  peer.context?.page === localContext?.page;
+
+const pageBinding = createDomBinding(client, { resolution: { acceptPeer: samePage } });
+client.setContext({ page: "/orders" });
+```
+
+- The binding runs the filter again when a remote client changes, after `client.setContext`, and after `binding.invalidate()`. Call `invalidate` when the filter reads other state.
+- A peer that is left out has no entry in `getSnapshot()`. While every peer is left out, the scheduler stops.
+- The filter changes only the cursors. The peer stays in `getRemotePresence()`, in the user lists, and in the count for [`maxRemoteClients`](/docs/core/remote-presence#maxremoteclients).
+- If the filter throws, the binding leaves that peer out. In development mode, it logs the error.
+
+If you need no presence across pages, use one room for each page instead. A room also saves the network traffic.
+
+<Callout type="warn">
+  If you use the filter for access control, it gives no protection. The messages of every peer still reach
+  this client.
+</Callout>
 
 ## Draw cursors without React
 

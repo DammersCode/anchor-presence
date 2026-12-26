@@ -67,7 +67,7 @@ function PresenceReady() {
 
 type VisibilityPolicy<TContext = unknown, TUser = unknown> = (input: {
   presence: PresenceMessage<TContext, TUser>;
-  resolution: { tier: ResolutionTier; anchorId: string | null; pointVisible: boolean };
+  resolution: { tier: ResolutionTier; anchorId: string | null; pointVisible: boolean; exact: boolean };
 }) => "show" | "hide";
 
 let receiverDialog: string | undefined;
@@ -169,7 +169,7 @@ function render(node: ReactNode) {
   };
 }
 
-const atAnchor = { tier: "anchor" as const, anchorId: "nav", pointVisible: true };
+const atAnchor = { tier: "anchor" as const, anchorId: "nav", pointVisible: true, exact: true };
 const fromSender = (context?: { dialog?: string }): PresenceMessage<{ dialog?: string }> => ({
   version: 1,
   clientId: "peer",

@@ -15,6 +15,7 @@ function cursors(n: number): ResolvedCursor[] {
     y: i,
     visible: true,
     pointVisible: true,
+    exact: false,
     anchorId: null,
     tier: "viewport" as const,
     idle: false,

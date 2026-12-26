@@ -90,21 +90,16 @@ Read [anchors.md](anchors.md), then add `data-anchor` to the elements users poin
 
 **Done when** these elements in the target views have an anchor: every navigation item, card, table row, row action, dialog, and primary control. Every specific anchor also needs a marked parent.
 
-### 6. Scope cursors with context and a policy
+### 6. Scope cursors with context
 
-This step applies when one anchor ID can appear in different app states (pages, tabs, open dialogs). Publish the state as **context** and hide cursors from other states with a visibility **policy**. Extend `PresenceRoot` from step 4 with `bindingOptions` and a `PublishPage` child. The binding runs the policy only when it resolves the cursors again. For this reason, `PublishPage` calls `binding.invalidate()` after each page change:
+This step applies when one anchor ID can appear in different app states (pages, tabs, open dialogs). Publish the state as **context** and leave out the peers of other states with **`acceptPeer`**. The binding does no layout work for them. Extend `PresenceRoot` from step 4 with `bindingOptions` and a `PublishPage` child. The binding runs `acceptPeer` again after each `setContext`:
 
 ```tsx
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { createPresenceClient } from "@dammers/anchor-presence-core";
 import { createWebSocketTransport } from "@dammers/anchor-presence-dom";
-import {
-  CursorLayer,
-  PresenceProvider,
-  useDomBinding,
-  useLocalContext,
-} from "@dammers/anchor-presence-react";
+import { CursorLayer, PresenceProvider, useLocalContext } from "@dammers/anchor-presence-react";
 
 function parseContext(value: unknown): { page: string } | undefined {
   const page = typeof value === "object" && value !== null && "page" in value ? value.page : undefined;
@@ -122,9 +117,6 @@ export function PresenceRoot({
   currentPage: string;
   children: React.ReactNode;
 }) {
-  // The provider reads bindingOptions once, so the policy reads the page through a ref.
-  const pageRef = useRef(currentPage);
-
   return (
     <PresenceProvider
       clientKey={room}
@@ -136,34 +128,27 @@ export function PresenceRoot({
       }}
       bindingOptions={{
         resolution: {
-          visibilityPolicy: ({ presence, resolution }) =>
-            parseContext(presence.context)?.page !== pageRef.current || resolution.tier === "hidden"
-              ? "hide"
-              : "show",
+          acceptPeer: (peer, localContext) =>
+            parseContext(peer.context)?.page === parseContext(localContext)?.page,
         },
       }}
     >
-      <PublishPage page={currentPage} pageRef={pageRef} />
+      <PublishPage page={currentPage} />
       {children}
       <CursorLayer />
     </PresenceProvider>
   );
 }
 
-// useLocalContext and useDomBinding work only below the provider.
-function PublishPage({ page, pageRef }: { page: string; pageRef: { current: string } }) {
+// useLocalContext works only below the provider.
+function PublishPage({ page }: { page: string }) {
   const [, setContext] = useLocalContext();
-  const binding = useDomBinding();
   useEffect(() => setContext({ page }), [page, setContext]);
-  useEffect(() => {
-    pageRef.current = page;
-    binding?.invalidate("page-changed");
-  }, [page, pageRef, binding]);
   return null;
 }
 ```
 
-`presence.context` and the hooks below the provider have the type `unknown`, so the policy runs `parseContext` on the value it reads. For typed values, use `createPresenceHooks`. **Done when** a cursor shows only on clients whose current page matches the sender's page.
+`presence.context` and the hooks below the provider have the type `unknown`, so `acceptPeer` runs `parseContext` on the values it reads. If the filter reads state that is not in the local context, call `binding.invalidate()` after that state changes. For typed values, use `createPresenceHooks`. **Done when** a cursor shows only on clients whose current page matches the sender's page.
 
 ### 7. Add a presence list
 

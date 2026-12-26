@@ -1,4 +1,4 @@
-import { createPresenceClient, type PresenceClient } from "@dammers/anchor-presence-core";
+import { createPresenceClient, jsonCodec, type PresenceClient } from "@dammers/anchor-presence-core";
 import { createWebSocketTransport } from "@dammers/anchor-presence-dom";
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -88,6 +88,26 @@ describe("node-ws relay integration", () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
 
     expect(clientA.getStatus()).toBe("connected");
+  });
+
+  it("removes a client at once when its socket closes without a leave message", async () => {
+    const receiver = connectClient("room-crash");
+    await vi.waitFor(() => expect(receiver.getStatus()).toBe("connected"), { timeout: 5000, interval: 25 });
+    const crashing = new WebSocket(`${url.replace("http", "ws")}/?room=room-crash`);
+    await opened(crashing);
+    crashing.send(
+      jsonCodec.encode({
+        version: 1,
+        clientId: "crashing",
+        session: "s",
+        sequence: 7,
+        cursor: { anchors: [{ id: "a", u: 0.5, v: 0.5 }] },
+      }) as Uint8Array<ArrayBuffer>,
+    );
+    await vi.waitFor(() => expect(receiver.getRemoteSnapshot()).toHaveLength(1), { timeout: 5000 });
+
+    crashing.close();
+    await vi.waitFor(() => expect(receiver.getRemoteSnapshot()).toHaveLength(0), { timeout: 5000 });
   });
 
   it("drops an oversized frame instead of crashing the relay", async () => {

@@ -57,13 +57,14 @@ y = viewport.v * window.innerHeight
 - `x` and `y` are the eased position. See [Motion](/docs/dom/motion).
 - `visible` is the decision of the [visibility policy](/docs/dom/visibility-policy). If it is `false`, do not render the cursor.
 - `pointVisible` is `true` when the point is inside the visible part of the anchor, after the clip of every scroll container. See [Occlusion and scroll](/docs/dom/occlusion-and-scroll).
+- `exact` is `true` when the cursor sits on the first anchor that the sender sent. It is `false` for a parent anchor, and for the `viewport` and `hidden` tiers. See [Hide a cursor that fell back](/docs/dom/visibility-policy#hide-a-cursor-that-fell-back).
 - `pointerType` is absent when the sender sent no pointer type.
 
 The core store sets `idle`. See [Idle state](/docs/core/remote-presence#idle-state). The binding copies the flag and runs no idle timer of its own. A renderer can use `idle` to fade a cursor or hide its label.
 
 ## Result identity
 
-When nothing about a cursor changed, the resolver keeps the same `ResolvedCursor` object across frames, and the same result array. It compares position, visibility, `pointVisible`, tier, anchor, context, user, the idle state, and the pointer type. A renderer that compares object identity, such as `React.memo`, then skips the work on a frame where nothing moved.
+When nothing about a cursor changed, the resolver keeps the same `ResolvedCursor` object across frames, and the same result array. It compares position, visibility, `pointVisible`, `exact`, tier, anchor, context, user, the idle state, and the pointer type. A renderer that compares object identity, such as `React.memo`, then skips the work on a frame where nothing moved.
 
 ## Related
 

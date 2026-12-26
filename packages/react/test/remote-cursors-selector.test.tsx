@@ -13,6 +13,7 @@ function cursor(clientId: string, overrides: Partial<ResolvedCursor> = {}): Reso
     y: 2,
     visible: true,
     pointVisible: true,
+    exact: false,
     anchorId: null,
     tier: "viewport",
     idle: false,

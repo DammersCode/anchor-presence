@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- `@dammers/anchor-presence-dom`: `ResolvedCursor` and the `resolution` input of a `VisibilityPolicy` have `exact`. It is `true` when the first anchor of the sender won, and `false` for a parent anchor and for the `viewport` and `hidden` tiers. A hand-built `ResolvedCursor`, for example in a test, needs the new field.
+- `@dammers/anchor-presence-core`: `createLeaveMessage(lastMessage, codec?)` builds the leave message of a client whose connection closed. A relay sends it, so the cursor of a crashed browser disappears at once and not after `staleTimeoutMs`. Clients of version 1.0.0 understand the message. The Node.js (ws) relay and the SignalR hub examples send it.
+- `@dammers/anchor-presence-dom`: `resolution.acceptPeer(peer, localContext)` leaves a peer out before any layout read, for example a peer on another page. It runs again after `client.setContext`. A left-out peer costs no frame. The new type `PeerFilter` is the type of the option.
+
+### Fixed
+
+- `@dammers/anchor-presence-dom`: the binding no longer refills a snapshot array that `getSnapshot()` returned earlier.
+
 ## 1.0.0 - 2026-11-20
 
 ### Breaking

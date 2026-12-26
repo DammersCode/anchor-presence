@@ -155,6 +155,16 @@ describeIfDotnet("SignalR hub integration (real .NET server)", () => {
     expect(otherRoom.getRemoteSnapshot()).toHaveLength(0);
   });
 
+  it("removes a client at once when its connection closes without a leave message", async () => {
+    const crashing = await connectClient("room-crash");
+    const receiver = await connectClient("room-crash");
+    crashing.setLocalCursor({ anchors: [{ id: "a", u: 0.5, v: 0.5 }] });
+    await vi.waitFor(() => expect(receiver.getRemoteSnapshot()).toHaveLength(1), { timeout: 10_000 });
+
+    await connections.at(-2)?.stop();
+    await vi.waitFor(() => expect(receiver.getRemoteSnapshot()).toHaveLength(0), { timeout: 5000 });
+  });
+
   it("drops an oversized frame instead of crashing the hub", async () => {
     const sender = await connectClient("room-oversized");
     const receiver = await connectClient("room-oversized");

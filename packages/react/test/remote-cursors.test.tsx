@@ -13,6 +13,7 @@ function sampleCursor(clientId: string): ResolvedCursor {
     y: 2,
     visible: true,
     pointVisible: true,
+    exact: false,
     anchorId: null,
     tier: "viewport",
     idle: false,

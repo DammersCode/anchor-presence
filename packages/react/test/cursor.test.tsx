@@ -14,6 +14,7 @@ function cursor(overrides: Partial<ResolvedCursor> = {}): ResolvedCursor {
     y: 20,
     visible: true,
     pointVisible: true,
+    exact: true,
     anchorId: "nav.dashboard",
     tier: "anchor",
     idle: false,

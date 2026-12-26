@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, useEffect, useRef } from "react";
+import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import { createPresenceClient } from "@dammers/anchor-presence-core";
 import { createWebSocketTransport } from "@dammers/anchor-presence-dom";
-import { CursorLayer, PresenceProvider, useDomBinding, useLocalContext } from "../src/index";
+import { CursorLayer, PresenceProvider, useLocalContext } from "../src/index";
 import { makeFakeBinding, makeFakeClient } from "./test-utils";
 
 // Verbatim copies of the tsx samples in skills/anchor-presence/SKILL.md; the test below keeps them in sync.
@@ -51,9 +51,6 @@ function ScopedPresenceRoot({
   currentPage: string;
   children: React.ReactNode;
 }) {
-  // The provider reads bindingOptions once, so the policy reads the page through a ref.
-  const pageRef = useRef(currentPage);
-
   return (
     <PresenceProvider
       clientKey={room}
@@ -65,29 +62,22 @@ function ScopedPresenceRoot({
       }}
       bindingOptions={{
         resolution: {
-          visibilityPolicy: ({ presence, resolution }) =>
-            parseContext(presence.context)?.page !== pageRef.current || resolution.tier === "hidden"
-              ? "hide"
-              : "show",
+          acceptPeer: (peer, localContext) =>
+            parseContext(peer.context)?.page === parseContext(localContext)?.page,
         },
       }}
     >
-      <PublishPage page={currentPage} pageRef={pageRef} />
+      <PublishPage page={currentPage} />
       {children}
       <CursorLayer />
     </PresenceProvider>
   );
 }
 
-// useLocalContext and useDomBinding work only below the provider.
-function PublishPage({ page, pageRef }: { page: string; pageRef: { current: string } }) {
+// useLocalContext works only below the provider.
+function PublishPage({ page }: { page: string }) {
   const [, setContext] = useLocalContext();
-  const binding = useDomBinding();
   useEffect(() => setContext({ page }), [page, setContext]);
-  useEffect(() => {
-    pageRef.current = page;
-    binding?.invalidate("page-changed");
-  }, [page, pageRef, binding]);
   return null;
 }
 
@@ -120,12 +110,9 @@ describe("skills/anchor-presence/SKILL.md samples", () => {
     expect(ScopedPresenceRoot).toBeTypeOf("function");
   });
 
-  it("step 6: PublishPage invalidates the binding after it updates the page ref", () => {
+  it("step 6: PublishPage writes the page into the local context", () => {
     const { client } = makeFakeClient();
     const { binding } = makeFakeBinding();
-    const pageRef = { current: "home" };
-    const pagesAtInvalidate: string[] = [];
-    binding.invalidate = () => pagesAtInvalidate.push(pageRef.current);
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);
@@ -133,15 +120,15 @@ describe("skills/anchor-presence/SKILL.md samples", () => {
       act(() =>
         root.render(
           <PresenceProvider client={client} binding={binding}>
-            <PublishPage page={page} pageRef={pageRef} />
+            <PublishPage page={page} />
           </PresenceProvider>,
         ),
       );
 
     render("home");
+    expect(client.getContext()).toEqual({ page: "home" });
     render("settings");
-    expect(pagesAtInvalidate.at(-1)).toBe("settings");
-    expect(pagesAtInvalidate).toContain("home");
+    expect(client.getContext()).toEqual({ page: "settings" });
     act(() => root.unmount());
     container.remove();
   });

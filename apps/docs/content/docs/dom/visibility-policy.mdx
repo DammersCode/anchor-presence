@@ -33,7 +33,7 @@ const defaultVisibilityPolicy: VisibilityPolicy = ({ resolution }) =>
 Each time the resolver resolves the cursors, it calls the policy once for each peer. The policy receives two values:
 
 - `presence`: the full presence of the peer, with its `context` and `user`.
-- `resolution`: the `tier`, the winning `anchorId`, and `pointVisible`.
+- `resolution`: the `tier`, the winning `anchorId`, `pointVisible`, and `exact`.
 
 The resolver reuses one input object for every call. Read it in the call. Do not keep it, and do not change it or its `resolution`.
 
@@ -61,6 +61,19 @@ const binding = createDomBinding(client, {
 </Callout>
 
 See [UI context](/docs/get-started/concepts/ui-context) for policies that compare the UI state of the sender and the receiver.
+
+## Hide a cursor that fell back
+
+If the exact anchor of the sender is not in the page of the receiver, the cursor falls back to a parent anchor. On a small parent, such as a table around a row, this position is still useful. On a large parent, such as the whole page, it looks random. `resolution.exact` is `false` for each of these cursors.
+
+This policy hides a cursor only when it fell back to the large `page` anchor:
+
+```ts
+const hidePageFallback: VisibilityPolicy = ({ resolution }) =>
+  resolution.tier === "hidden" || (resolution.anchorId === "page" && !resolution.exact) ? "hide" : "show";
+```
+
+`exact` compares the first anchor that arrived. The receiver drops an anchor ID longer than 256 characters. The parent is then the first anchor, and `exact` is `true`.
 
 ## Run the policy again after a state change
 

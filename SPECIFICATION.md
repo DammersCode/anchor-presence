@@ -78,10 +78,12 @@ type PresenceMessage<TContext = unknown, TUser = unknown> = {
   context?: TContext | null; // opaque to core; `null` = cleared, missing = unchanged
   user?: TUser | null; // opaque to core; `null` = cleared, missing = unchanged
   pointer?: { type?: "mouse" | "pen" | "touch" };
+  leave?: true; // the client is gone: receivers remove it at once
+  event?: { type: string; data?: unknown }; // one-shot event, never stored
 };
 ```
 
-Leave messages use `cursor: null`. A separate `{ version: 1, clientId, sequence, type: "leave" }` message is not required; `cursor: null` plus expiry covers departure.
+A leave message has `leave: true` and `cursor: null`. A receiver accepts it only from the stored `session` and only with a higher `sequence`. A client that crashes sends none, so a relay MAY send it when the connection closes: same `clientId` and `session` as the last forwarded message of that connection, `sequence` plus one, and no `event`. A client that already sent a newer message over another connection stays, because its stored `sequence` is not lower. Without a leave message, the stale timeout covers departure.
 
 `context` and `user` are delta-encoded on the wire. A missing field means "unchanged since the previous same-session message"; an explicit `null` clears the field. Full publishes (reconnect and heartbeat) include the current values, including `null` for empty fields, so a missed clear is repaired on the next full publish. The receiver normalizes a cleared field to `undefined` in its snapshot. All senders and receivers in a room must understand this encoding; a receiver that does not merge missing fields can lose `context`/`user` values.
 
@@ -113,7 +115,7 @@ The store caps remote clients at `maxRemoteClients` (default 64, configurable). 
 
 Each client keeps one local counter. Every outbound message increments it. The receiver stores `(session, lastSequence)` per remote `clientId`. Ordering rules:
 
-1. If the inbound `session` differs from the stored session for that `clientId`, accept the message and reset `lastSequence`. A restart or reconnect gets a new random session, so restarts recover on the first message.
+1. If the inbound `session` differs from the stored session for that `clientId`, accept the message and reset `lastSequence`. A restart gets a new random session, so it recovers on the first message. A transport reconnect keeps the session and the counter.
 2. If the session matches and `sequence <= lastSequence`, drop the message.
 3. Otherwise accept and store the new sequence. For an accepted same-session message, missing `context`/`user` fields inherit the stored values; explicit `null` clears them. A session change starts with no inherited fields.
 
@@ -265,6 +267,8 @@ Set `hitTest: true` on the DOM binding to refine anchor visibility with `documen
 
 `pointVisible` is true for the viewport tier. It is false for the hidden tier.
 
+`exact` is true when the first anchor of the received chain won. It is false when a later anchor won, and for the viewport and hidden tiers. A first anchor that is unmounted or not measurable did not win.
+
 Resolved output per cursor:
 
 ```ts
@@ -274,6 +278,7 @@ type ResolvedCursor<TContext, TUser> = {
   y: number;
   visible: boolean;
   pointVisible: boolean;
+  exact: boolean; // the first anchor of the chain won
   anchorId: string | null; // which anchor won, null = viewport tier
   tier: "anchor" | "viewport" | "hidden";
   context?: TContext;
@@ -286,7 +291,12 @@ type ResolvedCursor<TContext, TUser> = {
 ```ts
 type VisibilityPolicy<TContext> = (input: {
   presence: PresenceMessage<TContext>;
-  resolution: { tier: "anchor" | "viewport" | "hidden"; anchorId: string | null; pointVisible: boolean };
+  resolution: {
+    tier: "anchor" | "viewport" | "hidden";
+    anchorId: string | null;
+    pointVisible: boolean;
+    exact: boolean;
+  };
 }) => "show" | "hide";
 ```
 
@@ -331,6 +341,8 @@ Idle behavior: with no active remote cursors, no rAF loop runs and every schedul
 Example policies the docs must show: hide the cursor when the sender is in a dialog the receiver has not opened; fall back to the dialog trigger anchor; show a passive presence indicator instead. The library never changes receiver UI state (no forced routes, dialogs, or sidebars).
 
 Anchor fallback usually covers context mismatch geometrically: if `settings.dialog.invite` is absent, the chain falls to `settings` or viewport. Context policies exist for the semantic cases where geometric fallback is misleading.
+
+A `resolution.acceptPeer(peer, localContext)` predicate leaves a peer out before resolution. The binding evaluates it on remote changes, on a local context change, and on `invalidate()`. A left-out peer has no entry in the snapshot and no interpolator, and its messages schedule no frame. With no accepted cursor, the scheduler is idle. The store and the presence list do not change.
 
 ## 13. Interpolation
 

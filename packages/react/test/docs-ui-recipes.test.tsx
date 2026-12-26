@@ -271,6 +271,7 @@ function cursor(clientId: string, overrides: Partial<Cursor> = {}): Cursor {
     y: 2,
     visible: true,
     pointVisible: true,
+    exact: false,
     anchorId: null,
     tier: "anchor",
     idle: false,

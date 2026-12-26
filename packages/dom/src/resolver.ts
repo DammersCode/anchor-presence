@@ -33,6 +33,8 @@ export type ResolvedCursor<TContext = unknown, TUser = unknown> = {
   anchorId: string | null;
   /** The tier that resolved this cursor. */
   tier: ResolutionTier;
+  /** `true` when the first anchor the sender sent won. `false` for a parent anchor and for the `viewport` and `hidden` tiers. */
+  exact: boolean;
   /** The remote context value, when the sender sent one. */
   context?: TContext;
   /** The remote user value, when the sender sent one. */
@@ -49,7 +51,7 @@ export type ResolvedCursor<TContext = unknown, TUser = unknown> = {
  */
 export type VisibilityPolicy<TContext = unknown, TUser = unknown> = (input: {
   presence: PresenceMessage<TContext, TUser>;
-  resolution: { tier: ResolutionTier; anchorId: string | null; pointVisible: boolean };
+  resolution: { tier: ResolutionTier; anchorId: string | null; pointVisible: boolean; exact: boolean };
 }) => "show" | "hide";
 
 export const defaultVisibilityPolicy: VisibilityPolicy = ({ resolution }) =>
@@ -84,6 +86,7 @@ type RawResolution = {
   y: number;
   tier: ResolutionTier;
   anchorId: string | null;
+  exact: boolean;
   pointVisible: boolean;
   element: Element | null;
   activeAnchors: Element[];
@@ -107,6 +110,7 @@ function resolveGeometryInto(
     out.y = 0;
     out.tier = "hidden";
     out.anchorId = null;
+    out.exact = false;
     out.pointVisible = false;
     out.element = null;
     out.activeAnchors = outAnchors;
@@ -135,6 +139,7 @@ function resolveGeometryInto(
     out.y = y;
     out.tier = "anchor";
     out.anchorId = resolved.id;
+    out.exact = resolved.id === cursor.anchors[0]?.id;
     out.pointVisible = isPointInRect(x, y, entry.rect);
     out.element = resolved.element;
     out.activeAnchors = outAnchors;
@@ -147,6 +152,7 @@ function resolveGeometryInto(
     out.y = cursor.viewport.v * readState.viewportSize.height;
     out.tier = "viewport";
     out.anchorId = null;
+    out.exact = false;
     out.pointVisible = true;
     out.element = null;
     out.activeAnchors = outAnchors;
@@ -158,6 +164,7 @@ function resolveGeometryInto(
   out.y = 0;
   out.tier = "hidden";
   out.anchorId = null;
+  out.exact = false;
   out.pointVisible = false;
   out.element = null;
   out.activeAnchors = outAnchors;
@@ -176,6 +183,7 @@ export function resolveGeometry(
     y: 0,
     tier: "hidden",
     anchorId: null,
+    exact: false,
     pointVisible: false,
     element: null,
     activeAnchors: anchors,
@@ -211,9 +219,10 @@ export class RemoteResolver<TContext = unknown, TUser = unknown> {
   // spec §14.1: unchanged cursors (and an unchanged list) keep their identity across passes
   private readonly lastResults = new Map<string, ResolvedCursor<TContext, TUser>>();
   private lastList: ResolvedCursor<TContext, TUser>[] = [];
+  // refilled on each pass until one hands it out, so a steady frame allocates no list
+  private frameResults: ResolvedCursor<TContext, TUser>[] = [];
   // refilled in place on each pass, so a steady frame allocates none of these
   private readonly frameActiveIds = new Set<string>();
-  private readonly frameResults: ResolvedCursor<TContext, TUser>[] = [];
   private readonly frameActiveAnchors = new Set<Element>();
   private readonly frameActiveAnchorList: Element[] = [];
   private readonly frameVisibleRectMemo = new Map<Element, VisibleRectEntry>();
@@ -223,6 +232,7 @@ export class RemoteResolver<TContext = unknown, TUser = unknown> {
     y: 0,
     tier: "hidden",
     anchorId: null,
+    exact: false,
     pointVisible: false,
     element: null,
     activeAnchors: this.rawAnchorScratch,
@@ -230,7 +240,7 @@ export class RemoteResolver<TContext = unknown, TUser = unknown> {
   private readonly policyInputCell: {
     input?: {
       presence: PresenceMessage<TContext, TUser>;
-      resolution: { tier: ResolutionTier; anchorId: string | null; pointVisible: boolean };
+      resolution: { tier: ResolutionTier; anchorId: string | null; pointVisible: boolean; exact: boolean };
     };
   } = {};
 
@@ -262,9 +272,8 @@ export class RemoteResolver<TContext = unknown, TUser = unknown> {
     for (const presence of presences) activeIds.add(presence.clientId);
     this.prune(activeIds);
 
-    // the last pass may have handed the scratch array out; callers may read it later, so never refill it
     const prevList = this.lastList;
-    const results = prevList === this.frameResults ? [] : this.frameResults;
+    const results = this.frameResults;
     const activeAnchors = this.frameActiveAnchors;
     activeAnchors.clear();
     const visibleRectMemo = this.frameVisibleRectMemo;
@@ -281,12 +290,13 @@ export class RemoteResolver<TContext = unknown, TUser = unknown> {
       const pointVisible = this.isPointVisible(raw, readState.viewportSize);
       const policyInput = (this.policyInputCell.input ??= {
         presence,
-        resolution: { tier: raw.tier, anchorId: raw.anchorId, pointVisible },
+        resolution: { tier: raw.tier, anchorId: raw.anchorId, pointVisible, exact: raw.exact },
       });
       policyInput.presence = presence;
       policyInput.resolution.tier = raw.tier;
       policyInput.resolution.anchorId = raw.anchorId;
       policyInput.resolution.pointVisible = pointVisible;
+      policyInput.resolution.exact = raw.exact;
       const visibility = this.visibilityPolicy(policyInput);
 
       let state = this.states.get(presence.clientId);
@@ -335,6 +345,7 @@ export class RemoteResolver<TContext = unknown, TUser = unknown> {
         prev.visible === (visibility === "show") &&
         prev.pointVisible === pointVisible &&
         prev.anchorId === raw.anchorId &&
+        prev.exact === raw.exact &&
         prev.tier === raw.tier &&
         prev.context === presence.context &&
         prev.user === presence.user &&
@@ -351,6 +362,7 @@ export class RemoteResolver<TContext = unknown, TUser = unknown> {
           pointVisible,
           anchorId: raw.anchorId,
           tier: raw.tier,
+          exact: raw.exact,
           idle,
         };
         if (presence.context !== null && presence.context !== undefined) result.context = presence.context;
@@ -370,6 +382,7 @@ export class RemoteResolver<TContext = unknown, TUser = unknown> {
       return { cursors: this.lastList, unsettled, activeAnchors: activeAnchorList };
     }
     this.lastList = results;
+    this.frameResults = [];
     return { cursors: results, unsettled, activeAnchors: activeAnchorList };
   }
 

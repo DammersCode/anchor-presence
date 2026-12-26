@@ -29,7 +29,7 @@ A `VisibilityPolicy` is a function that decides whether one resolved cursor rend
 ```ts
 type VisibilityPolicy<TContext = unknown, TUser = unknown> = (input: {
   presence: PresenceMessage<TContext, TUser>;
-  resolution: { tier: ResolutionTier; anchorId: string | null; pointVisible: boolean };
+  resolution: { tier: ResolutionTier; anchorId: string | null; pointVisible: boolean; exact: boolean };
 }) => "show" | "hide";
 ```
 

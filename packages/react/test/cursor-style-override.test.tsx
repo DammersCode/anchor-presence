@@ -26,6 +26,7 @@ it("lets a consumer transition replace the default", () => {
         y: 2,
         visible: true,
         pointVisible: true,
+        exact: true,
         anchorId: "a",
         tier: "anchor",
         idle: false,

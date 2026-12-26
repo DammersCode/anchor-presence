@@ -1,6 +1,6 @@
 ---
 title: Binding API
-description: createDomBinding, DomBinding, DomBindingOptions, ResolutionOptions, EnvironmentOptions, and the host types.
+description: createDomBinding, DomBinding, DomBindingOptions, ResolutionOptions, PeerFilter, EnvironmentOptions, and the host types.
 icon: code
 ---
 
@@ -38,6 +38,10 @@ See [Options](/docs/dom/binding#options).
 `resolution` on `DomBindingOptions` controls how remote cursors turn into screen positions:
 
 <AutoTypeTable path="../../packages/dom/src/binding.ts" name="ResolutionOptions" />
+
+## PeerFilter
+
+`PeerFilter<TContext, TUser>` is the type of `resolution.acceptPeer`. It is `(peer: RemotePresence<TContext, TUser>, localContext: TContext | undefined) => boolean`. If it returns `false`, the binding leaves the peer out before any layout read. See [Leave peers out](/docs/dom/binding#leave-peers-out).
 
 ## EnvironmentOptions
 

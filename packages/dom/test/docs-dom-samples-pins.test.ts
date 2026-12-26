@@ -14,7 +14,7 @@ describe("visibility-policy.mdx: the default policy", () => {
     for (const tier of ["anchor", "viewport", "hidden"] as const) {
       const input = {
         presence: { version: 1, clientId: "c", session: "s", sequence: 1, cursor: null },
-        resolution: { tier, anchorId: null, pointVisible: true },
+        resolution: { tier, anchorId: null, pointVisible: true, exact: false },
       } as const;
       expect(defaultVisibilityPolicy(input)).toBe(exportedPolicy(input));
     }

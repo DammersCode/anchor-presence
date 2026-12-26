@@ -1,6 +1,7 @@
 // Node `ws` on node:http. Same security baseline as the Bun relay example.
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { Duplex } from "node:stream";
+import { createLeaveMessage } from "@dammers/anchor-presence-core";
 import { WebSocketServer, type WebSocket } from "ws";
 import {
   allowedOriginsFromEnv,
@@ -45,6 +46,7 @@ type SocketState = {
   skipped: boolean;
   alive: boolean;
   socket: Duplex;
+  lastMessage: Uint8Array | undefined;
 };
 
 const SLOW_PEER_CODE = 4003;
@@ -161,6 +163,7 @@ export function createNodeWsRelay(port: number, options: NodeWsRelayOptions = {}
       skipped: false,
       alive: true,
       socket,
+      lastMessage: undefined,
     };
     state.set(ws, socketState);
     const sockets = rooms.get(room) ?? new Set<WebSocket>();
@@ -194,6 +197,11 @@ export function createNodeWsRelay(port: number, options: NodeWsRelayOptions = {}
         outgoingBinary = true;
       }
 
+      if (typeof outgoing !== "string") socketState.lastMessage = outgoing;
+      broadcast(outgoing, outgoingBinary);
+    });
+
+    const broadcast = (outgoing: Buffer | string | Uint8Array, outgoingBinary: boolean) => {
       const peers = rooms.get(room);
       if (!peers) return;
       for (const peer of peers) {
@@ -220,9 +228,12 @@ export function createNodeWsRelay(port: number, options: NodeWsRelayOptions = {}
         }
         peer.send(outgoing, { binary: outgoingBinary });
       }
-    });
+    };
 
     ws.on("close", () => {
+      // a crashed client never says goodbye: without this its cursor stays until the stale timeout
+      const leave = socketState.lastMessage && createLeaveMessage(socketState.lastMessage);
+      if (leave) broadcast(leave, true);
       const sockets2 = rooms.get(room);
       sockets2?.delete(ws);
       if (sockets2?.size === 0) rooms.delete(room);

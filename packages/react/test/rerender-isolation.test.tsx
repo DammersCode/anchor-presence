@@ -59,6 +59,7 @@ describe("rerender isolation", () => {
         y: 0,
         visible: true,
         pointVisible: true,
+        exact: false,
         anchorId: null,
         tier: "viewport",
         idle: false,

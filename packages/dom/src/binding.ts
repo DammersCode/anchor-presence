@@ -1,8 +1,14 @@
 // Top-level wiring: registry, pointer, scheduler, and resolver. The React adapter consumes it.
 
-import type { EventMap, InterpolatorFactory, PresenceClient } from "@dammers/anchor-presence-core";
+import type {
+  EventMap,
+  InterpolatorFactory,
+  PresenceClient,
+  RemotePresence,
+} from "@dammers/anchor-presence-core";
 import { linearInterpolator, noneInterpolator, reportListenerError } from "@dammers/anchor-presence-core";
 import { createAnchorRegistry } from "./registry.js";
+import { createPeerFilter } from "./peer-filter.js";
 import { attachPointerSource } from "./pointer.js";
 import { createGeometryScheduler } from "./scheduler.js";
 import type { CafLike, MutationObserverCtor, RafLike, ResizeObserverCtor } from "./scheduler.js";
@@ -12,9 +18,24 @@ import { RemoteResolver } from "./resolver.js";
 import type { ResolvedCursor, VisibilityPolicy } from "./resolver.js";
 
 /**
+ * Decides whether the binding resolves the cursor of one peer.
+ * `localContext` is the last value of `client.setContext`.
+ */
+export type PeerFilter<TContext = unknown, TUser = unknown> = (
+  peer: RemotePresence<TContext, TUser>,
+  localContext: TContext | undefined,
+) => boolean;
+
+/**
  * How remote cursors turn into screen positions.
  */
 export type ResolutionOptions<TContext = unknown, TUser = unknown> = {
+  /**
+   * Leaves a peer out before any layout read when it returns `false`: the snapshot has no cursor for it.
+   * It runs again on remote changes, on `client.setContext`, and on `binding.invalidate`. A throw leaves the peer out.
+   * @default resolves every peer
+   */
+  acceptPeer?: PeerFilter<TContext, TUser> | undefined;
   /**
    * Shows or hides one cursor.
    * @default hides a cursor that does not resolve
@@ -195,6 +216,9 @@ export function createDomBinding<TContext = unknown, TUser = unknown, TEvents ex
     }
   }
 
+  const peerFilter =
+    resolution.acceptPeer === undefined ? undefined : createPeerFilter(client, resolution.acceptPeer);
+
   // while our own connection is down, remote cursors are ghosts: hide them until it is back
   const isLive = () => {
     const status = client.getStatus();
@@ -204,17 +228,18 @@ export function createDomBinding<TContext = unknown, TUser = unknown, TEvents ex
   const scheduler = createGeometryScheduler<ResolvedCursor<TContext, TUser>[]>({
     hasActiveCursors: () =>
       isLive() &&
-      (client.hasActiveCursors?.() ??
+      (peerFilter?.hasActiveCursors() ??
+        client.hasActiveCursors?.() ??
         client.getRemoteSnapshot().some((presence) => presence.cursor !== null)),
 
     compute(readState, timestampMs) {
       const idleClientIds = new Set<string>();
-      for (const presence of client.getRemotePresence()) {
+      for (const presence of peerFilter?.presences() ?? client.getRemotePresence()) {
         if (presence.idle) idleClientIds.add(presence.clientId);
       }
 
       const { cursors, unsettled, activeAnchors } = resolver.resolveAll(
-        isLive() ? client.getRemoteSnapshot() : [],
+        isLive() ? (peerFilter?.messages() ?? client.getRemoteSnapshot()) : [],
         readState,
         timestampMs,
         (clientId) => idleClientIds.has(clientId),
@@ -233,7 +258,9 @@ export function createDomBinding<TContext = unknown, TUser = unknown, TEvents ex
 
     onRegistryChange: (listener) => registry.onChange(listener),
     onRemoteData: (listener) => {
-      const stopRemote = client.subscribeRemote(listener);
+      const stopRemote = client.subscribeRemote(() => {
+        if (peerFilter?.refresh() !== false) listener();
+      });
       const stopStatus = client.subscribeStatus(() => listener());
       return () => {
         stopRemote();
@@ -246,6 +273,13 @@ export function createDomBinding<TContext = unknown, TUser = unknown, TEvents ex
 
     ...environment,
   });
+
+  function invalidate(reason?: string): void {
+    peerFilter?.refresh();
+    scheduler.invalidate(reason);
+  }
+
+  const stopContext = peerFilter && client.subscribeContext(() => invalidate());
 
   const pointerHandle =
     options.capturePointer !== false
@@ -273,6 +307,7 @@ export function createDomBinding<TContext = unknown, TUser = unknown, TEvents ex
     if (disposeOptions?.keepLocalCursor !== true) client.setLocalCursor(null);
     pageWindow?.removeEventListener("pagehide", leaveOnPageHide);
     unregisterTeardown?.();
+    stopContext?.();
     autoHandle?.dispose();
     scheduler.dispose();
     pointerHandle.detach();
@@ -284,7 +319,7 @@ export function createDomBinding<TContext = unknown, TUser = unknown, TEvents ex
   unregisterTeardown = client.registerTeardown(dispose);
 
   return {
-    invalidate: (reason) => scheduler.invalidate(reason),
+    invalidate,
     getSnapshot: () => snapshot,
     getAnchorElement: (anchorId) => registry.get(anchorId),
     subscribe(listener) {

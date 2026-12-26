@@ -12,6 +12,7 @@ Work down this list. Each symptom names its usual cause and fix.
 
 ## Cursor floats over empty space
 
+- A cursor sits at a random spot of a large parent: the exact anchor is missing here. Read `resolution.exact` in the policy, and hide the cursor when it is `false` and `anchorId` is the large anchor.
 - The resolved point is inside a scroll container that clips it. Read `resolution.pointVisible` in the policy. Then hide the cursor, or show an "out of view" indicator.
 - The anchor element is `display: none` on the receiver. The binding skips hidden elements, so the chain falls through to the next anchor. Read the cursor's data attributes to see which tier resolved.
 
@@ -42,7 +43,7 @@ A cross-origin iframe needs its own client. For a same-origin iframe, pass its `
 
 A peer is idle when its presence does not change for `idleAfterMs` (default 15 s). This is true even while its heartbeats arrive. `CursorLayer` dims an idle cursor.
 
-Presence expires when no heartbeat arrives for the stale timeout (default 70 s). If the pointer leaves or the window blurs, the client sends `cursor: null`, and the cursor hides immediately. An abrupt disconnect waits for expiry. If you shorten `staleTimeoutMs`, keep it above 60 s. Browsers limit timers in hidden tabs to one run per minute, so a lower value makes users in background tabs flicker.
+Presence expires when no heartbeat arrives for the stale timeout (default 70 s). If the pointer leaves or the window blurs, the client sends `cursor: null`, and the cursor hides immediately. An abrupt disconnect waits for expiry, unless the relay sends the message of `createLeaveMessage` when the connection closes. If you shorten `staleTimeoutMs`, keep it above 60 s. Browsers limit timers in hidden tabs to one run per minute, so a lower value makes users in background tabs flicker.
 
 ## Cursors jump instead of gliding
 

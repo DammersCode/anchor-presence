@@ -149,14 +149,14 @@ The hub reads `RELAY_ALLOWED_ORIGINS` and `ASPNETCORE_URLS` from the environment
 
 ### What the relay does
 
-| Topic            | Behavior                                                                                                                |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Room             | Reads `room` from the query of the hub URL. A missing value is `main`. An invalid name gets `Refused` with code `4007`. |
-| Upgrade path     | The hub route, `/hubs/presence`.                                                                                        |
-| Fan-out          | `Clients.OthersInGroup(room)` sends to every other connection in the SignalR group of the room.                         |
-| Payload          | Forwards each payload unchanged. The hub never parses it.                                                               |
-| Dead connections | The SignalR keep-alive closes them, with the ASP.NET Core defaults.                                                     |
-| Room cleanup     | SignalR removes a connection from its groups when it disconnects.                                                       |
+| Topic            | Behavior                                                                                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Room             | Reads `room` from the query of the hub URL. A missing value is `main`. An invalid name gets `Refused` with code `4007`.                                                  |
+| Upgrade path     | The hub route, `/hubs/presence`.                                                                                                                                         |
+| Fan-out          | `Clients.OthersInGroup(room)` sends to every other connection in the SignalR group of the room.                                                                          |
+| Payload          | Forwards each payload unchanged. The hub parses only the last one of a connection, when it closes, to send a [leave message](/docs/core/remote-presence#leave-messages). |
+| Dead connections | The SignalR keep-alive closes them, with the ASP.NET Core defaults.                                                                                                      |
+| Room cleanup     | SignalR removes a connection from its groups when it disconnects.                                                                                                        |
 
 `connection.send` and `connection.on` call a hub method by its name and do not wait for an answer. The hub sends no acknowledgment, and the `send` contract of the transport interface needs none.
 

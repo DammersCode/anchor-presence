@@ -177,6 +177,7 @@ function makeCursor<TUser = unknown, TContext = unknown>(
     y: 20,
     visible: true,
     pointVisible: true,
+    exact: true,
     anchorId: "card",
     tier: "anchor",
     idle: false,

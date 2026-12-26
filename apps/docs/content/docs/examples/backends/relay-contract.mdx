@@ -18,6 +18,7 @@ A relay forwards bytes between the clients of one room. A relay must obey these 
 - Never map an invalid room name to `main`. Otherwise, two different rooms share one stream.
 - If the relay checks a [room token](/docs/dom/websocket-transport#room-token), read it from the `token` query parameter. A repeated `token` parameter fails the check: close the connection with code `4006`.
 - Drop a frame above the size cap and keep the socket open. The [`MAX_MESSAGE_BYTES`](/docs/get-started/guides/deploy-relay#set-the-environment-variables) environment variable sets the cap. This rule applies to binary and to text frames.
+- When a connection closes, you can send a [leave message](/docs/core/remote-presence#leave-messages) for its client. The Node.js (ws) relay and the SignalR hub do this.
 - Keep serving other connections after a malformed request line, a reset during the handshake, or an oversized header.
 
 ## Room from the URL
